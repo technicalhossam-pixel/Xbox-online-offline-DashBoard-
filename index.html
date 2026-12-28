@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0D1117">
+    <title>Xbox Cairo - Game Finder | بحث وحساب فواتير الألعاب</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+                    colors: {
+                        xbox: {
+                            DEFAULT: '#107C10',
+                            light: '#16A316',
+                            neon: '#22C55E',
+                            dark: '#0A520A',
+                            bg: '#0D1117',
+                            card: '#161B22',
+                            border: '#2A313C'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #0D1117;
+            color: #E6EDF3;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0D1117; }
+        ::-webkit-scrollbar-thumb { background: #2A313C; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #107C10; }
+        .xbox-glow { box-shadow: 0 0 20px rgba(16, 124, 16, 0.25); }
+        .xbox-glow-hover:hover {
+            box-shadow: 0 0 22px rgba(34, 197, 94, 0.28);
+            border-color: rgba(34, 197, 94, 0.55);
+        }
+        @keyframes slideInToast {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-anim { animation: slideInToast 0.25s ease-out forwards; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-xbox selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-[#0D1117]/90 backdrop-blur-md border-b border-xbox-border">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-xbox-neon to-xbox-dark flex items-center justify-center xbox-glow shrink-0">
+                            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M6.5 6.5c3.5 2 7.5 2 11 0"></path>
+                                <path d="M6.5 17.5c2-4.5 5.5-7 11-9"></path>
+                                <path d="M17.5 17.5c-2-4.5-5.5-7-11-9"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+                                Xbox Cairo <span class="text-xbox-neon">- Game Finder</span>
+                            </h1>
+                            <p id="dataSourceBadge" class="text-xs text-gray-400">بيانات تجريبية جاهزة • ارفع ملف الإكسيل للتحديث الكامل</p>
+                        </div>
+                    </div>
+
+                    <button onclick="toggleMobileCart()" class="lg:hidden relative p-2.5 rounded-xl bg-xbox-card border border-xbox-border text-white hover:border-xbox-neon transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                        <span id="mobileCartBadge" class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-xbox-neon text-[#0D1117] text-[11px] font-bold flex items-center justify-center">0</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 flex-1 lg:max-w-2xl">
+                    <div class="bg-xbox-card border border-xbox-border rounded-xl px-3 py-2">
+                        <div class="text-[11px] text-gray-400">إجمالي السجلات / الفريدة</div>
+                        <div class="text-sm font-bold text-white mt-0.5"><span id="statTotalRecords">18</span> <span class="text-gray-500">/</span> <span id="statUniqueGames" class="text-xbox-neon">17</span></div>
+                    </div>
+                    <div class="bg-xbox-card border border-xbox-border rounded-xl px-3 py-2">
+                        <div class="text-[11px] text-gray-400">عدد الهاردات</div>
+                        <div class="text-sm font-bold text-white mt-0.5"><span id="statHddCount">14</span> هارد</div>
+                    </div>
+                    <div class="bg-xbox-card border border-xbox-border rounded-xl px-3 py-2">
+                        <div class="text-[11px] text-gray-400">مساحة الفاتورة</div>
+                        <div class="text-sm font-bold text-sky-400 mt-0.5"><span id="statCartSize">0</span> GB</div>
+                    </div>
+                    <div class="bg-xbox-card border border-xbox-border rounded-xl px-3 py-2">
+                        <div class="text-[11px] text-gray-400">التكلفة الإجمالية</div>
+                        <div class="text-sm font-bold text-emerald-400 mt-0.5"><span id="statCartCost">0</span> EGP</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileUpload(event)">
+                    <button onclick="document.getElementById('excelFileInput').click()" class="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-l from-xbox to-xbox-neon text-white font-bold text-sm shadow-lg hover:brightness-110 active:scale-[0.98] transition xbox-glow">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span>رفع / تحديث ملف الإكسيل (.xlsx)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <section class="lg:col-span-8 flex flex-col gap-4">
+            <div class="bg-xbox-card border border-xbox-border rounded-2xl p-4 flex flex-col gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div class="sm:col-span-5 relative">
+                        <svg class="w-5 h-5 text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/></svg>
+                        <input id="searchInput" type="text" placeholder="ابحث باسم اللعبة أو التصنيف..." oninput="renderGames()" class="w-full pr-11 pl-4 py-2.5 rounded-xl bg-[#0D1117] border border-xbox-border text-white placeholder-gray-500 text-sm focus:outline-none focus:border-xbox-neon transition">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <select id="hddFilter" onchange="renderGames()" class="w-full px-3 py-2.5 rounded-xl bg-[#0D1117] border border-xbox-border text-white text-sm focus:outline-none focus:border-xbox-neon transition cursor-pointer">
+                            <option value="ALL">كل الهاردات</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <select id="sortSelect" onchange="renderGames()" class="w-full px-3 py-2.5 rounded-xl bg-[#0D1117] border border-xbox-border text-white text-sm focus:outline-none focus:border-xbox-neon transition cursor-pointer">
+                            <option value="name">ترتيب: الاسم</option>
+                            <option value="size-desc">المساحة: الأكبر</option>
+                            <option value="size-asc">المساحة: الأصغر</option>
+                            <option value="cost-desc">السعر: الأعلى</option>
+                            <option value="cost-asc">السعر: الأقل</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2 flex items-center bg-[#0D1117] border border-xbox-border rounded-xl p-1">
+                        <button id="btnViewCards" onclick="setViewMode('cards')" class="flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition bg-xbox text-white">بطاقات</button>
+                        <button id="btnViewTable" onclick="setViewMode('table')" class="flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition text-gray-400 hover:text-white">جدول</button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2" id="editionPills">
+                        <button onclick="setEditionFilter('ALL')" data-edition="ALL" class="edition-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-xbox text-white border border-xbox-neon transition">الكل</button>
+                        <button onclick="setEditionFilter('Series Edition')" data-edition="Series Edition" class="edition-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0D1117] text-gray-300 border border-xbox-border hover:border-xbox-neon transition">Series Edition</button>
+                        <button onclick="setEditionFilter('One Edition')" data-edition="One Edition" class="edition-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0D1117] text-gray-300 border border-xbox-border hover:border-xbox-neon transition">One Edition</button>
+                        <button onclick="setEditionFilter('Both Edition')" data-edition="Both Edition" class="edition-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0D1117] text-gray-300 border border-xbox-border hover:border-xbox-neon transition">Both Edition</button>
+                        <button onclick="setEditionFilter('Kinect')" data-edition="Kinect" class="edition-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0D1117] text-gray-300 border border-xbox-border hover:border-xbox-neon transition">Kinect</button>
+                    </div>
+                    <div class="text-xs text-gray-400">
+                        النتائج المعروضة: <span id="filteredCount" class="font-bold text-white">0</span> لعبة
+                    </div>
+                </div>
+            </div>
+
+            <div id="gamesContainer" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+        </section>
+
+        <!-- Invoice Calculator -->
+        <aside id="cartPanel" class="hidden lg:flex lg:col-span-4 lg:sticky lg:top-24 flex-col bg-xbox-card border border-xbox-border rounded-2xl overflow-hidden shadow-2xl">
+            <div class="p-4 border-b border-xbox-border bg-gradient-to-l from-xbox-dark/40 to-transparent flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+                        حاسبة الفاتورة (بديل Cal)
+                    </h2>
+                    <p class="text-[11px] text-gray-400 mt-0.5">اختر سعة هارد العميل لمتابعة المساحة المتبقية</p>
+                </div>
+                <button onclick="toggleMobileCart()" class="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-xbox-border">✕</button>
+            </div>
+
+            <div class="p-4 border-b border-xbox-border bg-[#0D1117]/60">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <label for="customerHddCap" class="text-xs font-bold text-gray-300">سعة هارد العميل:</label>
+                    <select id="customerHddCap" onchange="renderCart()" class="px-2.5 py-1 rounded-lg bg-xbox-card border border-xbox-border text-white text-xs font-bold focus:outline-none focus:border-xbox-neon">
+                        <option value="250">250 GB</option>
+                        <option value="500" selected>500 GB</option>
+                        <option value="1000">1 TB (1000 GB)</option>
+                        <option value="2000">2 TB (2000 GB)</option>
+                        <option value="4000">4 TB (4000 GB)</option>
+                    </select>
+                </div>
+                <div class="w-full h-3 bg-xbox-border rounded-full overflow-hidden">
+                    <div id="storageProgressBar" class="h-full bg-gradient-to-l from-xbox-neon to-xbox transition-all duration-300 rounded-full" style="width: 0%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] mt-1.5">
+                    <span class="text-gray-400">المستهلك: <b id="cartUsedSize" class="text-white">0 GB</b></span>
+                    <span id="cartRemainingText" class="text-xbox-neon font-bold">المتبقي: 500 GB</span>
+                </div>
+            </div>
+
+            <!-- Selected Games List (Compact Font for More Items) -->
+            <div id="cartItemsList" class="p-2.5 max-h-[460px] overflow-y-auto flex flex-col gap-1.5">
+                <div class="text-center py-8 text-gray-500 text-xs">
+                    لا توجد ألعاب في الفاتورة بعد.<br>اضغط على <b class="text-xbox-neon">"إضافة للحاسبة +"</b> لأي لعبة.
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-xbox-border bg-[#0D1117]/80 flex flex-col gap-3">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-gray-400">عدد الألعاب المختارة:</span>
+                    <span id="cartTotalCount" class="font-bold text-white">0 لعبة</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-gray-400">إجمالي المساحة:</span>
+                    <span id="cartTotalSizeLabel" class="font-bold text-sky-400">0 GB</span>
+                </div>
+                <div class="flex items-center justify-between text-lg font-extrabold border-t border-xbox-border pt-2.5">
+                    <span class="text-white">التكلفة الإجمالية:</span>
+                    <span id="cartTotalCostLabel" class="text-xbox-neon">0 EGP</span>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2 mt-1">
+                    <button onclick="copyWhatsAppOrder()" class="w-full py-2.5 px-4 rounded-xl bg-xbox hover:bg-xbox-light text-white font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                        نسخ قائمة الطلب (للواتساب)
+                    </button>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="exportCartCSV()" class="py-2 px-3 rounded-xl bg-xbox-card border border-xbox-border hover:border-sky-400 text-sky-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">تصدير CSV</button>
+                        <button onclick="clearCart()" class="py-2 px-3 rounded-xl bg-xbox-card border border-xbox-border hover:border-red-500 text-red-400 font-bold text-xs flex items-center justify-center gap-1.5 transition">تفريغ الفاتورة</button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        const SAMPLE_GAMES = [
+            { id: 's1', name: 'Over Cooked 2 - Both Edition - 9', edition: 'Both Edition', hdd: 'SeaGate', size: 9, category: 'Co-op - Family', cost: 0 },
+            { id: 's2', name: 'Resident Evil 5 - Both Edition - 16', edition: 'Both Edition', hdd: 'SeaGate', size: 16, category: 'Action - Horror', cost: 0 },
+            { id: 's3', name: 'Resident Evil 6 - Both Edition', edition: 'Both Edition', hdd: 'Backup Data', size: 20, category: 'Action - Horror', cost: 0 },
+            { id: 's4', name: 'Call of Duty WWii - Both Edition - 92', edition: 'Both Edition', hdd: 'SeaGate', size: 92, category: 'Shooter - Historical - War', cost: 0 },
+            { id: 's5', name: 'Lego Batman 3 - Both Edition - 8', edition: 'Both Edition', hdd: 'SeaGate', size: 8, category: 'Adventure - Family', cost: 125 },
+            { id: 's6', name: 'Lego Super Villans DC - Both Edition', edition: 'Both Edition', hdd: '1 HDD', size: 17, category: 'Adventure - Family', cost: 125 },
+            { id: 's7', name: 'Marvel Guardians of the Galaxy - Series Edition - 44', edition: 'Series Edition', hdd: 'Series Red HDD', size: 44, category: 'Action - Adventure', cost: 0 },
+            { id: 's8', name: 'Dirt 5 - Series Edition - 65', edition: 'Series Edition', hdd: 'Series Red HDD', size: 65, category: 'Racing - Cars - Simulation', cost: 0 },
+            { id: 's9', name: 'Sniper Elite 4 - Both Edition - 48', edition: 'Both Edition', hdd: 'SeaGate', size: 48, category: 'Shooter - Stealth', cost: 0 },
+            { id: 's10', name: 'فرسان جوثام Gotham Knight - Series Edition', edition: 'Series Edition', hdd: 'Series Black HDD', size: 42, category: 'Action - RPG', cost: 0 },
+            { id: 's11', name: 'Gears 5 - Series Edition - 105', edition: 'Series Edition', hdd: 'Series Red HDD', size: 105, category: 'Shooter - Action', cost: 0 },
+            { id: 's12', name: 'Assassins Creed Origins - Series Edition - 82', edition: 'Series Edition', hdd: 'Series Red HDD', size: 82, category: 'Action - RPG - Open World', cost: 100 },
+            { id: 's13', name: '7 Days to Die - Both Edition - 4', edition: 'Both Edition', hdd: 'Backup Data', size: 4, category: 'Survival - Horror', cost: 75 },
+            { id: 's14', name: '7 Days to Die - Both Edition - 4', edition: 'Both Edition', hdd: 'SeaGate', size: 4, category: 'Survival - Horror', cost: 75 },
+            { id: 's15', name: 'A Plague Tale Requiem - Series Edition - 54', edition: 'Series Edition', hdd: 'Series Red HDD', size: 54, category: 'Adventure - Stealth', cost: 150 },
+            { id: 's16', name: 'A way Out - Both Edition - 18', edition: 'Both Edition', hdd: 'SeaGate', size: 18, category: 'Co-op - Adventure', cost: 75 },
+            { id: 's17', name: 'Forza 5 - Series Edition - 130', edition: 'Series Edition', hdd: 'Internal Series x Store', size: 130, category: 'Racing - Open World', cost: 150 },
+            { id: 's18', name: 'GTA V - Series Edition - 115', edition: 'Series Edition', hdd: 'Internal Series x Store', size: 115, category: 'Action - Open World', cost: 150 },
+        ];
+
+        const ALL_KNOWN_HDDS = [
+            'SeaGate', 'Backup Data', 'Series Red HDD', 'Series Black HDD', 'One Data',
+            'Transparent', 'Extension', '1 HDD', 'Internal One X Store',
+            'Internal Series x Store', '2 HDD', 'Passport HDD', 'Remon', 'Data Kaman'
+        ];
+
+        let gamesData = [];
+        let cart = [];
+        let currentEdition = 'ALL';
+        let viewMode = 'cards';
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSavedData();
+            populateHddFilter();
+            updateHeaderStats();
+            renderGames();
+            renderCart();
+        });
+
+        function loadSavedData() {
+            const savedGames = localStorage.getItem('xbox_cairo_games');
+            const savedMeta = localStorage.getItem('xbox_cairo_meta');
+            const savedCart = localStorage.getItem('xbox_cairo_cart');
+
+            if (savedGames) {
+                try {
+                    gamesData = JSON.parse(savedGames);
+                    if (savedMeta) {
+                        const meta = JSON.parse(savedMeta);
+                        document.getElementById('dataSourceBadge').innerHTML = `<span class="text-xbox-neon font-bold">●</span> محمّل من ملف: <span class="text-white">${escapeHtml(meta.fileName)}</span> (${gamesData.length} سجل)`;
+                    }
+                } catch (e) { gamesData = [...SAMPLE_GAMES]; }
+            } else { gamesData = [...SAMPLE_GAMES]; }
+
+            if (savedCart) {
+                try { cart = JSON.parse(savedCart); } catch (e) { cart = []; }
+            }
+        }
+
+        function saveGamesData() { localStorage.setItem('xbox_cairo_games', JSON.stringify(gamesData)); }
+        function saveCart() { localStorage.setItem('xbox_cairo_cart', JSON.stringify(cart)); }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        function normalizeName(name) { return String(name || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+        function detectEdition(name, explicitType = '') {
+            const combined = (String(name) + ' ' + String(explicitType)).toLowerCase();
+            if (combined.includes('kinect')) return 'Kinect';
+            if (combined.includes('both edition') || combined.includes('both')) return 'Both Edition';
+            if (combined.includes('series edition') || combined.includes('series x') || combined.includes('series s')) return 'Series Edition';
+            if (combined.includes('one edition') || combined.includes('xbox one')) return 'One Edition';
+            return 'Both Edition';
+        }
+
+        function getHddBadgeStyle(hdd) {
+            const h = String(hdd || '').toLowerCase();
+            if (h.includes('red')) return 'bg-red-500/15 text-red-400 border-red-500/30';
+            if (h.includes('black')) return 'bg-gray-500/20 text-gray-200 border-gray-400/30';
+            if (h.includes('seagate')) return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+            if (h.includes('backup')) return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+            if (h.includes('internal')) return 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+            if (h.includes('transparent') || h.includes('extension')) return 'bg-sky-500/15 text-sky-400 border-sky-500/30';
+            return 'bg-teal-500/15 text-teal-300 border-teal-500/30';
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-red-900/90 border-red-500 text-red-100'
+                : 'bg-[#161B22]/95 border-xbox-neon text-white';
+            toast.className = `toast-anim px-4 py-3 rounded-xl border shadow-xl text-sm font-bold flex items-center gap-2 pointer-events-auto ${colors}`;
+            toast.innerHTML = `<span class="w-2.5 h-2.5 rounded-full ${type === 'error' ? 'bg-red-400' : 'bg-xbox-neon'}"></span><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const targetSheetName = workbook.SheetNames.find(n => n.toLowerCase().trim() === 'search') || workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[targetSheetName];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+                    if (!rows || rows.length === 0) {
+                        showToast('الملف فارغ أو لم يتم العثور على بيانات في شيت Search', 'error');
+                        return;
+                    }
+                    const parsedGames = [];
+                    rows.forEach((row, idx) => {
+                        const keys = Object.keys(row);
+                        const findVal = (patterns) => {
+                            for (const p of patterns) {
+                                const k = keys.find(key => key.toLowerCase().trim().includes(p));
+                                if (k && row[k] !== '') return row[k];
+                            }
+                            return '';
+                        };
+                        const rawName = String(findVal(['game', 'name', 'اللعبة', 'اسم'])).trim();
+                        if (!rawName) return;
+                        const rawHdd = String(findVal(['location', 'hdd', 'drive', 'الهارد', 'مكان'])).trim() || 'غير محدد';
+                        const rawSize = parseFloat(String(findVal(['size', 'gb', 'مساحة'])).replace(/[^\d.]/g, '')) || 0;
+                        const rawCategory = String(findVal(['type', 'category', 'genre', 'تصنيف'])).trim();
+                        const rawCost = parseFloat(String(findVal(['cost', 'price', 'سعر', 'تكلفة'])).replace(/[^\d.]/g, '')) || 0;
+                        parsedGames.push({
+                            id: 'g_' + idx + '_' + Date.now(),
+                            name: rawName, hdd: rawHdd, size: rawSize, category: rawCategory, cost: rawCost,
+                            edition: detectEdition(rawName, rawCategory)
+                        });
+                    });
+                    if (parsedGames.length === 0) {
+                        showToast('تعذر قراءة أسماء الألعاب من الملف.', 'error');
+                        return;
+                    }
+                    gamesData = parsedGames;
+                    saveGamesData();
+                    localStorage.setItem('xbox_cairo_meta', JSON.stringify({ fileName: file.name, updatedAt: new Date().toLocaleDateString('ar-EG') }));
+                    document.getElementById('dataSourceBadge').innerHTML = `<span class="text-xbox-neon font-bold">●</span> محمّل من ملف: <span class="text-white">${escapeHtml(file.name)}</span> (${gamesData.length} سجل)`;
+                    populateHddFilter();
+                    updateHeaderStats();
+                    renderGames();
+                    showToast(`تم تحميل ${parsedGames.length} لعبة بنجاح!`);
+                } catch (err) {
+                    showToast('حدث خطأ أثناء قراءة ملف الإكسيل.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function getGameLocationsMap() {
+            const map = {};
+            gamesData.forEach(g => {
+                const key = normalizeName(g.name);
+                if (!map[key]) map[key] = new Set();
+                map[key].add(g.hdd);
+            });
+            return map;
+        }
+
+        function populateHddFilter() {
+            const select = document.getElementById('hddFilter');
+            const counts = {};
+            gamesData.forEach(g => counts[g.hdd] = (counts[g.hdd] || 0) + 1);
+            const hddList = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+            select.innerHTML = `<option value="ALL">كل الهاردات (${gamesData.length})</option>`;
+            hddList.forEach(hdd => {
+                const opt = document.createElement('option');
+                opt.value = hdd;
+                opt.textContent = `${hdd} (${counts[hdd]})`;
+                select.appendChild(opt);
+            });
+        }
+
+        function updateHeaderStats() {
+            const uniqueSet = new Set(gamesData.map(g => normalizeName(g.name)));
+            const hddSet = new Set(gamesData.map(g => g.hdd));
+            document.getElementById('statTotalRecords').textContent = gamesData.length.toLocaleString('en-US');
+            document.getElementById('statUniqueGames').textContent = uniqueSet.size.toLocaleString('en-US');
+            document.getElementById('statHddCount').textContent = Math.max(hddSet.size, gamesData === SAMPLE_GAMES ? ALL_KNOWN_HDDS.length : hddSet.size);
+        }
+
+        function setEditionFilter(edition) {
+            currentEdition = edition;
+            document.querySelectorAll('.edition-pill').forEach(btn => {
+                btn.className = btn.dataset.edition === edition
+                    ? 'edition-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-xbox text-white border border-xbox-neon transition'
+                    : 'edition-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0D1117] text-gray-300 border border-xbox-border hover:border-xbox-neon transition';
+            });
+            renderGames();
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode;
+            const btnCards = document.getElementById('btnViewCards');
+            const btnTable = document.getElementById('btnViewTable');
+            btnCards.className = mode === 'cards' ? 'flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition bg-xbox text-white' : 'flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition text-gray-400 hover:text-white';
+            btnTable.className = mode === 'table' ? 'flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition bg-xbox text-white' : 'flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition text-gray-400 hover:text-white';
+            renderGames();
+        }
+
+        function renderGames() {
+            const searchQuery = document.getElementById('searchInput').value.toLowerCase().trim();
+            const hddVal = document.getElementById('hddFilter').value;
+            const sortVal = document.getElementById('sortSelect').value;
+            const locationsMap = getGameLocationsMap();
+
+            let filtered = gamesData.filter(g => {
+                const matchSearch = !searchQuery || g.name.toLowerCase().includes(searchQuery) || (g.category && g.category.toLowerCase().includes(searchQuery)) || g.hdd.toLowerCase().includes(searchQuery);
+                const matchHdd = hddVal === 'ALL' || g.hdd === hddVal;
+                const matchEdition = currentEdition === 'ALL' || g.edition === currentEdition;
+                return matchSearch && matchHdd && matchEdition;
+            });
+
+            filtered.sort((a, b) => {
+                if (sortVal === 'name') return a.name.localeCompare(b.name, 'ar');
+                if (sortVal === 'size-desc') return (b.size || 0) - (a.size || 0);
+                if (sortVal === 'size-asc') return (a.size || 0) - (b.size || 0);
+                if (sortVal === 'cost-desc') return (b.cost || 0) - (a.cost || 0);
+                if (sortVal === 'cost-asc') return (a.cost || 0) - (b.cost || 0);
+                return 0;
+            });
+
+            document.getElementById('filteredCount').textContent = filtered.length.toLocaleString('en-US');
+            const container = document.getElementById('gamesContainer');
+            if (filtered.length === 0) {
+                container.className = 'w-full';
+                container.innerHTML = `<div class="bg-xbox-card border border-xbox-border rounded-2xl p-10 text-center text-gray-400"><p class="text-base font-bold text-white mb-1">لا توجد ألعاب مطابقة للبحث</p></div>`;
+                return;
+            }
+
+            const displayList = filtered.slice(0, 200);
+            if (viewMode === 'cards') {
+                container.className = 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5';
+                container.innerHTML = displayList.map(g => {
+                    const allLocs = Array.from(locationsMap[normalizeName(g.name)] || [g.hdd]);
+                    const isMultiHdd = allLocs.length > 1;
+                    const inCart = cart.some(item => item.id === g.id);
+                    return `
+                    <div class="bg-xbox-card border border-xbox-border rounded-2xl p-4 flex flex-col justify-between gap-3 transition duration-200 xbox-glow-hover">
+                        <div class="flex flex-col gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getHddBadgeStyle(g.hdd)}">${escapeHtml(g.hdd)}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0D1117] text-gray-300 border border-xbox-border">${escapeHtml(g.edition)}</span>
+                            </div>
+                            <h3 class="text-sm font-bold text-white leading-snug line-clamp-2" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</h3>
+                            ${isMultiHdd ? `<div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1">⚡ متوفرة على: <b>${escapeHtml(allLocs.join(' & '))}</b></div>` : ''}
+                            ${g.category ? `<p class="text-[11px] text-gray-400 truncate">${escapeHtml(g.category)}</p>` : ''}
+                        </div>
+                        <div class="pt-3 border-t border-xbox-border flex flex-col gap-2.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="text-sky-400 font-bold bg-sky-500/10 px-2 py-1 rounded-lg">${g.size || 0} GB</span>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" min="0" value="${g.cost || 0}" onchange="updateGameCost('${g.id}', this.value)" class="w-16 text-center py-1 px-1.5 rounded-lg bg-[#0D1117] border border-xbox-border text-emerald-400 font-bold text-xs focus:outline-none focus:border-xbox-neon">
+                                    <span class="text-gray-400 text-[11px]">EGP</span>
+                                </div>
+                            </div>
+                            <button onclick="addToCart('${g.id}')" class="w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${inCart ? 'bg-xbox-neon/20 text-xbox-neon border border-xbox-neon/40' : 'bg-xbox hover:bg-xbox-light text-white'}">
+                                ${inCart ? '✓ مضافة للفاتورة' : 'إضافة للحاسبة / الفاتورة +'}
+                            </button>
+                        </div>
+                    </div>`;
+                }).join('');
+            } else {
+                container.className = 'bg-xbox-card border border-xbox-border rounded-2xl overflow-hidden';
+                container.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-[#0D1117] text-gray-400 border-b border-xbox-border">
+                            <tr>
+                                <th class="p-3 font-bold">اسم اللعبة</th>
+                                <th class="p-3 font-bold">الهارد</th>
+                                <th class="p-3 font-bold">النسخة</th>
+                                <th class="p-3 font-bold">المساحة</th>
+                                <th class="p-3 font-bold">السعر (EGP)</th>
+                                <th class="p-3 font-bold text-center">إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-xbox-border">
+                            ${displayList.map(g => {
+                                const inCart = cart.some(item => item.id === g.id);
+                                return `
+                                <tr class="hover:bg-[#0D1117]/50 transition">
+                                    <td class="p-3 font-bold text-white">${escapeHtml(g.name)}</td>
+                                    <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${getHddBadgeStyle(g.hdd)}">${escapeHtml(g.hdd)}</span></td>
+                                    <td class="p-3 text-gray-300">${escapeHtml(g.edition)}</td>
+                                    <td class="p-3 font-bold text-sky-400">${g.size || 0} GB</td>
+                                    <td class="p-3"><input type="number" min="0" value="${g.cost || 0}" onchange="updateGameCost('${g.id}', this.value)" class="w-16 text-center py-1 rounded-lg bg-[#0D1117] border border-xbox-border text-emerald-400 font-bold text-xs"></td>
+                                    <td class="p-3 text-center"><button onclick="addToCart('${g.id}')" class="px-3 py-1.5 rounded-lg font-bold ${inCart ? 'bg-xbox-neon/20 text-xbox-neon' : 'bg-xbox text-white'}">${inCart ? '✓' : '+ إضافة'}</button></td>
+                                </tr>`;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+            }
+        }
+
+        function updateGameCost(id, newCost) {
+            const val = parseFloat(newCost) || 0;
+            const game = gamesData.find(g => g.id === id);
+            if (game) { game.cost = val; saveGamesData(); }
+            const cartItem = cart.find(c => c.id === id);
+            if (cartItem) { cartItem.cost = val; saveCart(); renderCart(); }
+        }
+
+        function addToCart(id) {
+            const game = gamesData.find(g => g.id === id);
+            if (!game || cart.some(item => item.id === id)) return;
+            cart.push({ ...game });
+            saveCart(); renderCart(); renderGames();
+            showToast(`تمت إضافة "${game.name}" للحاسبة`);
+        }
+
+        function removeFromCart(id) {
+            cart = cart.filter(item => item.id !== id);
+            saveCart(); renderCart(); renderGames();
+        }
+
+        function clearCart() {
+            cart = [];
+            saveCart(); renderCart(); renderGames();
+            showToast('تم تفريغ الفاتورة');
+        }
+
+        function renderCart() {
+            const listEl = document.getElementById('cartItemsList');
+            const totalSize = cart.reduce((sum, item) => sum + (parseFloat(item.size) || 0), 0);
+            const totalCost = cart.reduce((sum, item) => sum + (parseFloat(item.cost) || 0), 0);
+            const cap = parseFloat(document.getElementById('customerHddCap').value) || 500;
+            const remaining = cap - totalSize;
+            const pct = Math.min(100, Math.round((totalSize / cap) * 100));
+
+            document.getElementById('statCartSize').textContent = totalSize;
+            document.getElementById('statCartCost').textContent = totalCost;
+            document.getElementById('mobileCartBadge').textContent = cart.length;
+
+            const bar = document.getElementById('storageProgressBar');
+            bar.style.width = `${pct}%`;
+            if (totalSize > cap) {
+                bar.className = 'h-full bg-red-500 transition-all duration-300 rounded-full';
+                document.getElementById('cartRemainingText').className = 'text-red-400 font-bold';
+                document.getElementById('cartRemainingText').textContent = `تجاوزت السعة بـ ${Math.abs(remaining)} GB!`;
+            } else {
+                bar.className = 'h-full bg-gradient-to-l from-xbox-neon to-xbox transition-all duration-300 rounded-full';
+                document.getElementById('cartRemainingText').className = 'text-xbox-neon font-bold';
+                document.getElementById('cartRemainingText').textContent = `المتبقي: ${remaining} GB`;
+            }
+
+            document.getElementById('cartUsedSize').textContent = `${totalSize} GB`;
+            document.getElementById('cartTotalCount').textContent = `${cart.length} لعبة`;
+            document.getElementById('cartTotalSizeLabel').textContent = `${totalSize} GB`;
+            document.getElementById('cartTotalCostLabel').textContent = `${totalCost} EGP`;
+
+            if (cart.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-8 text-gray-500 text-xs">لا توجد ألعاب في الفاتورة بعد.<br>اضغط على <b class="text-xbox-neon">"إضافة للحاسبة +"</b> لأي لعبة.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = cart.map(item => `
+                <div class="bg-[#0D1117] border border-xbox-border rounded-lg px-2 py-1.5 flex items-center justify-between gap-1.5">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-[11px] font-semibold text-white leading-tight truncate" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
+                        <div class="flex items-center gap-1.5 mt-0.5 text-[9.5px] text-gray-400 leading-none">
+                            <span class="text-sky-400 font-bold">${item.size || 0} GB</span>
+                            <span>•</span>
+                            <span class="truncate">${escapeHtml(item.hdd)}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <input type="number" min="0" value="${item.cost || 0}" onchange="updateGameCost('${item.id}', this.value)" class="w-12 text-center py-0.5 rounded bg-xbox-card border border-xbox-border text-emerald-400 font-bold text-[10.5px] focus:outline-none focus:border-xbox-neon">
+                        <button onclick="removeFromCart('${item.id}')" class="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition text-[11px]" title="حذف">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleMobileCart() {
+            const panel = document.getElementById('cartPanel');
+            if (panel.classList.contains('hidden')) {
+                panel.classList.remove('hidden');
+                panel.classList.add('flex', 'fixed', 'inset-4', 'z-50', 'max-h-[90vh]');
+            } else {
+                panel.classList.add('hidden');
+                panel.classList.remove('fixed', 'inset-4', 'z-50', 'max-h-[90vh]');
+            }
+        }
+
+        function copyWhatsAppOrder() {
+            if (cart.length === 0) { showToast('الفاتورة فارغة!', 'error'); return; }
+            const totalSize = cart.reduce((sum, i) => sum + (parseFloat(i.size) || 0), 0);
+            const totalCost = cart.reduce((sum, i) => sum + (parseFloat(i.cost) || 0), 0);
+            let text = `🎮 *طلب ألعاب - Xbox Cairo*\n------------------------\n`;
+            cart.forEach((i, idx) => { text += `${idx + 1}. ${i.name} | ${i.size} GB | ${i.cost} EGP (${i.hdd})\n`; });
+            text += `------------------------\n📦 *إجمالي المساحة:* ${totalSize} GB\n💰 *التكلفة الإجمالية:* ${totalCost} EGP`;
+            navigator.clipboard?.writeText(text).catch(() => {});
+            showToast('تم نسخ قائمة الطلب جاهزة للواتساب!');
+        }
+
+        function exportCartCSV() {
+            if (cart.length === 0) { showToast('الفاتورة فارغة!', 'error'); return; }
+            const headers = ['Game Name', 'HDD Location', 'Edition', 'Size (GB)', 'Cost (EGP)'];
+            const rows = cart.map(i => [`"${String(i.name).replace(/"/g, '""')}"`, `"${String(i.hdd).replace(/"/g, '""')}"`, `"${String(i.edition).replace(/"/g, '""')}"`, i.size || 0, i.cost || 0].join(','));
+            const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Xbox_Cairo_Invoice_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تصدير الفاتورة CSV');
+        }
+    </script>
+</body>
+</html>
