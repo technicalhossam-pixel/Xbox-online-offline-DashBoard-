@@ -1,0 +1,10 @@
+{
+  "name": "Xbox Cairo Game Finder",
+  "short_name": "Xbox Cairo",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0D1117",
+  "theme_color": "#107C10",
+  "dir": "rtl",
+  "lang": "ar"
+}
